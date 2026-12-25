@@ -48,7 +48,7 @@
     .badge[data-status="synced"] { background: #dcfce7; color: var(--ok); }
     .badge[data-status="syncing"] { background: #e0f2fe; color: #0369a1; }
     .badge[data-status="pending"], .badge[data-status="offline"] { background: #fef3c7; color: var(--warn); }
-    main { max-width: 980px; margin: 18px auto; padding: 0 14px 40px; }
+    main { max-width: 1040px; margin: 18px auto; padding: 0 14px 40px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -58,9 +58,9 @@
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
     }
     h2 { margin: 0 0 12px; font-size: 18px; color: var(--primary); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; }
     label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
-    input, select, textarea {
+    input, select {
       width: 100%;
       padding: 9px 10px;
       border: 1px solid var(--border);
@@ -82,7 +82,7 @@
     button.ok { background: var(--ok); }
     button.bad { background: var(--bad); }
     button.ghost { background: #e2e8f0; color: var(--text); }
-    .row-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
     .record {
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -90,6 +90,8 @@
       margin-bottom: 10px;
       background: #f8fafc;
     }
+    .details { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: 13px; }
+    .chip { background: #e2e8f0; padding: 3px 8px; border-radius: 6px; }
     .status { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; }
     .status.pending { background: #fef3c7; color: var(--warn); }
     .status.approved { background: #dcfce7; color: var(--ok); }
@@ -113,7 +115,6 @@
   </header>
 
   <main>
-    <!-- بطاقة تسجيل الدخول -->
     <section id="auth-card" class="card">
       <h2 id="auth-title">تسجيل الدخول</h2>
       <div class="grid">
@@ -132,7 +133,6 @@
       <p id="auth-msg" class="muted"></p>
     </section>
 
-    <!-- لوحة العمل بعد الدخول -->
     <section id="app-panel" class="hidden">
       <div class="card">
         <h2 id="form-title">إضافة سجل صيانة / زيارة</h2>
@@ -140,26 +140,27 @@
           <div>
             <label for="rec-module">نوع العملية</label>
             <select id="rec-module">
+              <option value="Mesures de terre par poste">Mesures de terre par poste</option>
               <option value="Visite des postes">Visite des postes</option>
               <option value="Entretien des postes">Entretien des postes</option>
-              <option value="Mesures de terre">Mesures de terre par poste</option>
               <option value="Sondage tension poste">Sondage tension poste</option>
-              <option value="Thermovision">Inspection par thermo vision</option>
+              <option value="Inspection par thermo vision">Inspection par thermo vision</option>
+              <option value="Sondage de tension par abonnés">Sondage de tension par abonnés</option>
               <option value="Elagage">Elagage</option>
-              <option value="Sondage BT">Sondage de tension par abonnés</option>
+              <option value="Entretien des réseaux BT">Entretien des réseaux BT</option>
               <option value="Visite aux pieds">Visite aux pieds</option>
-              <option value="Visite en tetes">Visite en têtes</option>
+              <option value="Visite en têtes">Visite en têtes</option>
             </select>
           </div>
-          <div>
-            <label for="rec-tr">N° TR / Poste</label>
-            <input id="rec-tr" type="text" placeholder="TR-01" />
-          </div>
-          <div>
-            <label for="rec-notes">ملاحظات / قياسات</label>
-            <input id="rec-notes" type="text" placeholder="مثال: 230/400V - OK" />
+          <div id="ref-field-wrap">
+            <label id="ref-label" for="rec-ref">N° P</label>
+            <input id="rec-ref" type="text" placeholder="P-01" />
           </div>
         </div>
+
+        <div id="dynamic-fields" class="grid" style="margin-top:10px;"></div>
+        <div id="voltage-check" class="muted" style="margin-top:8px;"></div>
+
         <div class="row-actions">
           <button id="btn-add-record" type="button">حفظ محلياً ومزامنة</button>
         </div>
@@ -173,15 +174,71 @@
   </main>
 
   <script>
-    // =====================================================================
-    // إعدادات Supabase المحدّثة (تأكد من تدوير المفتاح بعد الاختبار الأولي)
-    // =====================================================================
     const SUPABASE_URL = "https://gpqvsqlypdbgtbpuwnsz.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_YZqi5BZEK0jQsznR5rrIVA_hv2-qXq-";
 
-    const STORAGE_KEY_DATA = "grid_maint_2026_2027_state_v1";
-    const STORAGE_KEY_QUEUE = "grid_maint_2026_2027_pending_sync_v1";
+    const STORAGE_KEY_DATA = "grid_maint_2026_2027_state_v2";
+    const STORAGE_KEY_QUEUE = "grid_maint_2026_2027_pending_sync_v2";
     const SYNC_ROW_ID = "district_main_state";
+
+    const POSTE_MODULES = new Set([
+      "Mesures de terre par poste",
+      "Visite des postes",
+      "Entretien des postes",
+      "Sondage tension poste",
+      "Sondage de tension par abonnés"
+    ]);
+
+    const MODULE_FIELDS = {
+      "Mesures de terre par poste": [
+        { key: "terre_neutre", label: "terre de neutre (Ω)" },
+        { key: "terre_masse", label: "terre de masse (Ω)" },
+        { key: "terre_eclateur", label: "terre éclateur (Ω)" }
+      ],
+      "Visite des postes": [
+        { key: "fuite_huile", label: "fuite d'huile", type: "select", options: ["Non", "Oui"] },
+        { key: "liaison_degres", label: "liaison degrés (°C)" },
+        { key: "disjoncteur_degres", label: "disjoncteur degrés (°C)" }
+      ],
+      "Entretien des postes": [
+        { key: "reglage_eclateur", label: "réglage éclateur", type: "select", options: ["OK", "Ajusté", "À remplacer"] },
+        { key: "serrage_disjoncteur", label: "serrage disjoncteur", type: "select", options: ["OK", "Resserré"] },
+        { key: "nettoyage_poste", label: "nettoyage poste", type: "select", options: ["Fait", "Partiel"] }
+      ],
+      "Sondage tension poste": [
+        { key: "depart", label: "départ" },
+        { key: "v1", label: "v1 (V)" }, { key: "v2", label: "v2 (V)" }, { key: "v3", label: "v3 (V)" },
+        { key: "U12", label: "U12 (V)" }, { key: "U13", label: "U13 (V)" }, { key: "u23", label: "u23 (V)" },
+        { key: "i1", label: "i1 (A)" }, { key: "i2", label: "i2 (A)" }, { key: "i3", label: "i3 (A)" },
+        { key: "i_neutre", label: "I neutre (A)" }
+      ],
+      "Inspection par thermo vision": [
+        { key: "cible", label: "cible", type: "select", options: ["postes", "ligne"] },
+        { key: "temperature", label: "température (°C)" },
+        { key: "notes", label: "observations" }
+      ],
+      "Sondage de tension par abonnés": [
+        { key: "tension_mesuree", label: "tension mesurée (V)" },
+        { key: "regime", label: "régime", type: "select", options: ["230V", "400V"] },
+        { key: "abonne_ref", label: "réf. abonné" }
+      ],
+      "Elagage": [
+        { key: "depart", label: "départ" },
+        { key: "distance_km", label: "distance (km)" }
+      ],
+      "Entretien des réseaux BT": [
+        { key: "intervention", label: "type d'intervention" },
+        { key: "notes", label: "observations" }
+      ],
+      "Visite aux pieds": [
+        { key: "etat_pied", label: "état du support", type: "select", options: ["Bon", "Dégradé", "À renforcer"] },
+        { key: "notes", label: "observations" }
+      ],
+      "Visite en têtes": [
+        { key: "etat_tete", label: "état tête / armement", type: "select", options: ["Bon", "Défaut", "À corriger"] },
+        { key: "notes", label: "observations" }
+      ]
+    };
 
     const supabaseClient =
       window.supabase && SUPABASE_URL.startsWith("https://")
@@ -246,6 +303,76 @@
       }
     }
 
+    function getReferenceLabel(moduleName, cibleValue) {
+      if (moduleName === "Inspection par thermo vision") {
+        return cibleValue === "ligne" ? "N° TR" : "N° P";
+      }
+      return POSTE_MODULES.has(moduleName) ? "N° P" : "N° TR";
+    }
+
+    function evaluateVoltageMargin() {
+      const mod = document.getElementById("rec-module").value;
+      const box = document.getElementById("voltage-check");
+      if (mod !== "Sondage de tension par abonnés") {
+        box.textContent = "";
+        return null;
+      }
+      const v = parseFloat(document.getElementById("field-tension_mesuree")?.value);
+      const regime = document.getElementById("field-regime")?.value || "230V";
+      if (Number.isNaN(v)) {
+        box.textContent = "";
+        return null;
+      }
+      const nominal = regime === "400V" ? 400 : 230;
+      const min = nominal * 0.9;
+      const max = nominal * 1.1;
+      const ok = v >= min && v <= max;
+      box.textContent = ok
+        ? `ضمن المجال المسموح (±10% من ${nominal}V: ${min.toFixed(1)}–${max.toFixed(1)}V)`
+        : `خارج المجال المسموح (±10% من ${nominal}V: ${min.toFixed(1)}–${max.toFixed(1)}V)`;
+      box.style.color = ok ? "var(--ok)" : "var(--bad)";
+      return ok ? "OK" : "OUT_OF_RANGE";
+    }
+
+    function renderDynamicFields() {
+      const mod = document.getElementById("rec-module").value;
+      const container = document.getElementById("dynamic-fields");
+      const fields = MODULE_FIELDS[mod] || [];
+
+      container.innerHTML = fields.map((f) => {
+        if (f.type === "select") {
+          return `
+            <div>
+              <label for="field-${f.key}">${f.label}</label>
+              <select id="field-${f.key}">
+                ${f.options.map((opt) => `<option value="${opt}">${opt}</option>`).join("")}
+              </select>
+            </div>
+          `;
+        }
+        return `
+          <div>
+            <label for="field-${f.key}">${f.label}</label>
+            <input id="field-${f.key}" type="text" />
+          </div>
+        `;
+      }).join("");
+
+      const cibleEl = document.getElementById("field-cible");
+      if (cibleEl) {
+        cibleEl.addEventListener("change", () => {
+          document.getElementById("ref-label").textContent = getReferenceLabel(mod, cibleEl.value);
+        });
+      }
+
+      document.getElementById("ref-label").textContent =
+        getReferenceLabel(mod, cibleEl ? cibleEl.value : "postes");
+
+      document.getElementById("field-tension_mesuree")?.addEventListener("input", evaluateVoltageMargin);
+      document.getElementById("field-regime")?.addEventListener("change", evaluateVoltageMargin);
+      evaluateVoltageMargin();
+    }
+
     function updateSyncBadge(status) {
       const badge = document.getElementById("sync-status-badge");
       if (!badge) return;
@@ -281,10 +408,7 @@
         lastModifiedRole: currentUser?.role || "technicien"
       };
       localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(appState));
-      localStorage.setItem(
-        STORAGE_KEY_QUEUE,
-        JSON.stringify({ queuedAt: appState.lastModifiedAt })
-      );
+      localStorage.setItem(STORAGE_KEY_QUEUE, JSON.stringify({ queuedAt: appState.lastModifiedAt }));
       renderRecords();
 
       if (navigator.onLine && currentUser) {
@@ -366,148 +490,29 @@
         return;
       }
 
-      container.innerHTML = records.map((r) => `
-        <div class="record">
-          <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
-            <strong>${r.module} — ${r.tr || "-"}</strong>
-            <span class="status ${r.approvalStatus}">${r.approvalStatus}</span>
-          </div>
-          <div class="muted">${r.notes || ""}</div>
-          <div class="muted">${r.createdBy} (${r.createdByRole}) • ${r.createdAt}</div>
-          ${isChief ? `
-            <div class="row-actions">
-              <button class="ok" type="button" onclick="setApproval('${r.id}', 'approved')">${d.approve}</button>
-              <button class="bad" type="button" onclick="setApproval('${r.id}', 'rejected')">${d.reject}</button>
-              <button class="ghost" type="button" onclick="deleteRecord('${r.id}')">${d.delete}</button>
+      container.innerHTML = records.map((r) => {
+        const chips = Object.entries(r.data || {})
+          .filter(([, v]) => v !== "" && v !== null && v !== undefined)
+          .map(([k, v]) => `<span class="chip">${k}: ${v}</span>`)
+          .join("");
+        return `
+          <div class="record">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+              <strong>${r.module} — ${r.refLabel}: ${r.refValue || "-"}</strong>
+              <span class="status ${r.approvalStatus}">${r.approvalStatus}</span>
             </div>
-          ` : ""}
-        </div>
-      `).join("");
+            <div class="details">${chips}</div>
+            <div class="muted" style="margin-top:6px;">${r.createdBy} (${r.createdByRole}) • ${r.createdAt}</div>
+            ${isChief ? `
+              <div class="row-actions">
+                <button class="ok" type="button" onclick="setApproval('${r.id}', 'approved')">${d.approve}</button>
+                <button class="bad" type="button" onclick="setApproval('${r.id}', 'rejected')">${d.reject}</button>
+                <button class="ghost" type="button" onclick="deleteRecord('${r.id}')">${d.delete}</button>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }).join("");
     }
 
-    window.setApproval = function(id, decision) {
-      if (currentUser?.role !== "chef_district") return;
-      const records = (appState.records || []).map((r) =>
-        r.id === id
-          ? { ...r, approvalStatus: decision, approvedBy: currentUser.email, approvedAt: new Date().toISOString() }
-          : r
-      );
-      saveStateLocalAndSync({ ...appState, records });
-    };
-
-    window.deleteRecord = function(id) {
-      if (currentUser?.role !== "chef_district") return;
-      const records = (appState.records || []).filter((r) => r.id !== id);
-      saveStateLocalAndSync({ ...appState, records });
-    };
-
-    async function loadSessionUser(user) {
-      const { data: profile, error } = await supabaseClient
-        .from("user_profiles")
-        .select("full_name, role, team_name, is_active")
-        .eq("id", user.id)
-        .single();
-
-      if (error || !profile?.is_active) {
-        throw new Error("الحساب غير مفعل أو غير مرتبط بدور في user_profiles.");
-      }
-
-      currentUser = {
-        id: user.id,
-        email: user.email,
-        name: profile.full_name,
-        role: profile.role,
-        team: profile.team_name
-      };
-
-      document.getElementById("auth-card").classList.add("hidden");
-      document.getElementById("app-panel").classList.remove("hidden");
-      document.getElementById("btn-logout").classList.remove("hidden");
-      document.getElementById("user-info").textContent =
-        `${currentUser.name} (${currentUser.role}) - ${currentUser.email}`;
-
-      await pullStateFromSupabase();
-    }
-
-    document.getElementById("btn-login").addEventListener("click", async () => {
-      const email = document.getElementById("login-email").value.trim();
-      const password = document.getElementById("login-password").value;
-      const msg = document.getElementById("auth-msg");
-      msg.textContent = "...";
-      try {
-        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        await loadSessionUser(data.user);
-        msg.textContent = "";
-      } catch (err) {
-        msg.textContent = err.message || "فشل تسجيل الدخول";
-      }
-    });
-
-    document.getElementById("btn-logout").addEventListener("click", async () => {
-      await supabaseClient.auth.signOut();
-      currentUser = null;
-      location.reload();
-    });
-
-    document.getElementById("btn-add-record").addEventListener("click", () => {
-      if (!currentUser) return;
-      const moduleVal = document.getElementById("rec-module").value;
-      const trVal = document.getElementById("rec-tr").value.trim();
-      const notesVal = document.getElementById("rec-notes").value.trim();
-      const isChief = currentUser.role === "chef_district";
-
-      const newRecord = {
-        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-        module: moduleVal,
-        tr: trVal,
-        notes: notesVal,
-        createdAt: new Date().toISOString(),
-        createdBy: currentUser.email,
-        createdByRole: currentUser.role,
-        approvalStatus: isChief ? "approved" : "pending",
-        approvedBy: isChief ? currentUser.email : null,
-        approvedAt: isChief ? new Date().toISOString() : null
-      };
-
-      const records = [newRecord, ...(appState.records || [])];
-      document.getElementById("rec-tr").value = "";
-      document.getElementById("rec-notes").value = "";
-      saveStateLocalAndSync({ ...appState, records });
-    });
-
-    document.getElementById("btn-sync-now").addEventListener("click", () => {
-      pullStateFromSupabase();
-    });
-
-    document.getElementById("btn-lang").addEventListener("click", () => {
-      applyLanguage(currentLang === "ar" ? "fr" : "ar");
-    });
-
-    window.addEventListener("online", () => {
-      if (currentUser) pullStateFromSupabase();
-    });
-    window.addEventListener("offline", () => updateSyncBadge("offline"));
-
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch((e) => console.warn("SW:", e));
-      });
-    }
-
-    (async () => {
-      applyLanguage("ar");
-      renderRecords();
-      if (!supabaseClient) return;
-      const { data } = await supabaseClient.auth.getSession();
-      if (data?.session?.user) {
-        try {
-          await loadSessionUser(data.session.user);
-        } catch (err) {
-          document.getElementById("auth-msg").textContent = err.message;
-        }
-      }
-    })();
-  </script>
-</body>
-</html>
+    window.setApproval = function(i
