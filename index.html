@@ -223,6 +223,7 @@
         { key: "abonne_ref", label: "réf. abonné" }
       ],
       "Elagage": [
+        { key: "type_elagage", label: "type d'élagage", type: "select", options: ["poste", "TR"] },
         { key: "depart", label: "départ" },
         { key: "distance_km", label: "distance (km)" }
       ],
@@ -303,9 +304,12 @@
       }
     }
 
-    function getReferenceLabel(moduleName, cibleValue) {
+    function getReferenceLabel(moduleName, selectorValue) {
       if (moduleName === "Inspection par thermo vision") {
-        return cibleValue === "ligne" ? "N° TR" : "N° P";
+        return selectorValue === "ligne" ? "N° TR" : "N° P";
+      }
+      if (moduleName === "Elagage") {
+        return selectorValue === "poste" ? "N° P" : "N° TR";
       }
       return POSTE_MODULES.has(moduleName) ? "N° P" : "N° TR";
     }
@@ -358,15 +362,18 @@
         `;
       }).join("");
 
-      const cibleEl = document.getElementById("field-cible");
-      if (cibleEl) {
-        cibleEl.addEventListener("change", () => {
-          document.getElementById("ref-label").textContent = getReferenceLabel(mod, cibleEl.value);
+      const selectorEl =
+        document.getElementById("field-cible") ||
+        document.getElementById("field-type_elagage");
+
+      if (selectorEl) {
+        selectorEl.addEventListener("change", () => {
+          document.getElementById("ref-label").textContent = getReferenceLabel(mod, selectorEl.value);
         });
       }
 
       document.getElementById("ref-label").textContent =
-        getReferenceLabel(mod, cibleEl ? cibleEl.value : "postes");
+        getReferenceLabel(mod, selectorEl ? selectorEl.value : "poste");
 
       document.getElementById("field-tension_mesuree")?.addEventListener("input", evaluateVoltageMargin);
       document.getElementById("field-regime")?.addEventListener("change", evaluateVoltageMargin);
@@ -506,13 +513,4 @@
             ${isChief ? `
               <div class="row-actions">
                 <button class="ok" type="button" onclick="setApproval('${r.id}', 'approved')">${d.approve}</button>
-                <button class="bad" type="button" onclick="setApproval('${r.id}', 'rejected')">${d.reject}</button>
-                <button class="ghost" type="button" onclick="deleteRecord('${r.id}')">${d.delete}</button>
-              </div>
-            ` : ""}
-          </div>
-        `;
-      }).join("");
-    }
-
-    window.setApproval = function(i
+                <button class="bad" type="button" onclick
