@@ -1,4 +1,4 @@
-const CACHE_NAME = "grid-maint-pwa-v3";
+const CACHE_NAME = "grid-maint-pwa-v1";
 const ASSETS = ["./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
@@ -19,23 +19,6 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
-  const isHTML =
-    event.request.mode === "navigate" ||
-    event.request.destination === "document";
-
-  if (isHTML) {
-    event.respondWith(
-      fetch(event.request)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
-          return res;
-        })
-        .catch(() => caches.match(event.request))
-    );
-    return;
-  }
-
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
