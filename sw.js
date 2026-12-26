@@ -1,4 +1,4 @@
-const CACHE_NAME = "grid-maint-pwa-v18";
+const CACHE_NAME = "grid-maint-pwa-v20";
 const ASSETS = ["./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
