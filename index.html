@@ -48,7 +48,7 @@
     .badge[data-status="synced"] { background: #dcfce7; color: var(--ok); }
     .badge[data-status="syncing"] { background: #e0f2fe; color: #0369a1; }
     .badge[data-status="pending"], .badge[data-status="offline"] { background: #fef3c7; color: var(--warn); }
-    main { max-width: 1040px; margin: 18px auto; padding: 0 14px 40px; }
+    main { max-width: 1020px; margin: 18px auto; padding: 0 14px 40px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -58,9 +58,9 @@
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
     }
     h2 { margin: 0 0 12px; font-size: 18px; color: var(--primary); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
     label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
-    input, select {
+    input, select, textarea {
       width: 100%;
       padding: 9px 10px;
       border: 1px solid var(--border);
@@ -82,7 +82,7 @@
     button.ok { background: var(--ok); }
     button.bad { background: var(--bad); }
     button.ghost { background: #e2e8f0; color: var(--text); }
-    .row-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     .record {
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -90,23 +90,13 @@
       margin-bottom: 10px;
       background: #f8fafc;
     }
-    .details { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: 13px; }
+    .details { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 13px; }
     .chip { background: #e2e8f0; padding: 3px 8px; border-radius: 6px; }
     .status { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; }
     .status.pending { background: #fef3c7; color: var(--warn); }
     .status.approved { background: #dcfce7; color: var(--ok); }
     .status.rejected { background: #fee2e2; color: var(--bad); }
     .muted { color: var(--muted); font-size: 13px; }
-    .error-banner {
-      background: #fee2e2;
-      color: var(--bad);
-      border: 1px solid #fca5a5;
-      padding: 10px 14px;
-      border-radius: 8px;
-      margin-bottom: 12px;
-      font-size: 13px;
-      display: none;
-    }
     .hidden { display: none; }
   </style>
 </head>
@@ -125,8 +115,7 @@
   </header>
 
   <main>
-    <div id="global-error" class="error-banner"></div>
-
+    <!-- بطاقة تسجيل الدخول -->
     <section id="auth-card" class="card">
       <h2 id="auth-title">تسجيل الدخول</h2>
       <div class="grid">
@@ -145,6 +134,7 @@
       <p id="auth-msg" class="muted"></p>
     </section>
 
+    <!-- لوحة العمل بعد الدخول -->
     <section id="app-panel" class="hidden">
       <div class="card">
         <h2 id="form-title">إضافة سجل صيانة / زيارة</h2>
@@ -152,21 +142,21 @@
           <div>
             <label for="rec-module">نوع العملية</label>
             <select id="rec-module">
-              <option value="Mesures de terre par poste">Mesures de terre par poste</option>
               <option value="Visite des postes">Visite des postes</option>
               <option value="Entretien des postes">Entretien des postes</option>
+              <option value="Mesures de terre">Mesures de terre par poste</option>
               <option value="Sondage tension poste">Sondage tension poste</option>
-              <option value="Inspection par thermo vision">Inspection par thermo vision</option>
-              <option value="Sondage de tension par abonnés">Sondage de tension par abonnés</option>
+              <option value="Thermovision">Inspection par thermo vision</option>
+              <option value="Sondage BT">Sondage de tension par abonnés</option>
               <option value="Elagage">Elagage</option>
               <option value="Entretien des réseaux BT">Entretien des réseaux BT</option>
               <option value="Visite aux pieds">Visite aux pieds</option>
-              <option value="Visite en têtes">Visite en têtes</option>
+              <option value="Visite en tetes">Visite en têtes</option>
             </select>
           </div>
-          <div id="ref-field-wrap">
-            <label id="ref-label" for="rec-ref">N° P</label>
-            <input id="rec-ref" type="text" placeholder="P-01" />
+          <div>
+            <label id="ref-label" for="rec-tr">N° P</label>
+            <input id="rec-tr" type="text" placeholder="P-01 / TR-01" />
           </div>
         </div>
 
@@ -186,329 +176,347 @@
   </main>
 
   <script>
-    (function () {
-      const showGlobalError = (msg) => {
-        const el = document.getElementById("global-error");
-        if (!el) return;
-        el.textContent = msg;
-        el.style.display = "block";
-      };
+    const SUPABASE_URL = "https://gpqvsqlypdbgtbpuwnsz.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_YZqi5BZEK0jQsznR5rrIVA_hv2-qXq-";
 
-      window.addEventListener("error", (e) => {
-        showGlobalError("خطأ في الصفحة: " + (e.message || "غير معروف"));
-      });
-      window.addEventListener("unhandledrejection", (e) => {
-        showGlobalError("خطأ في الاتصال/الوعد: " + (e.reason?.message || e.reason || "غير معروف"));
-      });
+    const STORAGE_KEY_DATA = "grid_maint_2026_2027_state_v1";
+    const STORAGE_KEY_QUEUE = "grid_maint_2026_2027_pending_sync_v1";
+    const SYNC_ROW_ID = "district_main_state";
 
-      const SUPABASE_URL = "https://gpqvsqlypdbgtbpuwnsz.supabase.co";
-      const SUPABASE_ANON_KEY = "sb_publishable_YZqi5BZEK0jQsznR5rrIVA_hv2-qXq-";
+    const POSTE_MODULES = new Set([
+      "Visite des postes",
+      "Entretien des postes",
+      "Mesures de terre",
+      "Sondage tension poste",
+      "Sondage BT"
+    ]);
 
-      const STORAGE_KEY_DATA = "grid_maint_2026_2027_state_v2";
-      const STORAGE_KEY_QUEUE = "grid_maint_2026_2027_pending_sync_v2";
-      const SYNC_ROW_ID = "district_main_state";
+    const MODULE_FIELDS = {
+      "Visite des postes": [
+        { key: "fuite_huile", label: "fuite d'huile", type: "select", options: ["Non", "Oui"] },
+        { key: "liaison_degres", label: "liaison degrés (°C)" },
+        { key: "disjoncteur_degres", label: "disjoncteur degrés (°C)" }
+      ],
+      "Entretien des postes": [
+        { key: "reglage_eclateur", label: "réglage éclateur", type: "select", options: ["OK", "Ajusté", "À remplacer"] },
+        { key: "serrage_disjoncteur", label: "serrage disjoncteur", type: "select", options: ["OK", "Resserré"] },
+        { key: "nettoyage_poste", label: "nettoyage poste", type: "select", options: ["Fait", "Partiel"] }
+      ],
+      "Mesures de terre": [
+        { key: "terre_neutre", label: "terre de neutre (Ω)" },
+        { key: "terre_masse", label: "terre de masse (Ω)" },
+        { key: "terre_eclateur", label: "terre éclateur (Ω)" }
+      ],
+      "Sondage tension poste": [
+        { key: "depart", label: "départ" },
+        { key: "v1", label: "v1 (V)" }, { key: "v2", label: "v2 (V)" }, { key: "v3", label: "v3 (V)" },
+        { key: "U12", label: "U12 (V)" }, { key: "U13", label: "U13 (V)" }, { key: "u23", label: "u23 (V)" },
+        { key: "i1", label: "i1 (A)" }, { key: "i2", label: "i2 (A)" }, { key: "i3", label: "i3 (A)" },
+        { key: "i_neutre", label: "I neutre (A)" }
+      ],
+      "Thermovision": [
+        { key: "cible", label: "cible", type: "select", options: ["postes", "ligne"] },
+        { key: "temperature", label: "température (°C)" },
+        { key: "notes", label: "ملاحظات / قياسات" }
+      ],
+      "Sondage BT": [
+        { key: "tension_mesuree", label: "tension mesurée (V)" },
+        { key: "regime", label: "régime", type: "select", options: ["230V", "400V"] },
+        { key: "notes", label: "ملاحظات / قياسات" }
+      ],
+      "Elagage": [
+        { key: "type_elagage", label: "type d'élagage", type: "select", options: ["poste", "TR"] },
+        { key: "depart", label: "départ" },
+        { key: "distance_km", label: "distance (km)" }
+      ],
+      "Entretien des réseaux BT": [
+        { key: "intervention", label: "نوع التدخل" },
+        { key: "notes", label: "ملاحظات / قياسات" }
+      ],
+      "Visite aux pieds": [
+        { key: "etat_pied", label: "état du support", type: "select", options: ["Bon", "Dégradé", "À renforcer"] },
+        { key: "notes", label: "ملاحظات / قياسات" }
+      ],
+      "Visite en tetes": [
+        { key: "etat_tete", label: "état tête / armement", type: "select", options: ["Bon", "Défaut", "À corriger"] },
+        { key: "notes", label: "ملاحظات / قياسات" }
+      ]
+    };
 
-      const POSTE_MODULES = new Set([
-        "Mesures de terre par poste",
-        "Visite des postes",
-        "Entretien des postes",
-        "Sondage tension poste",
-        "Sondage de tension par abonnés"
-      ]);
+    const supabaseClient =
+      window.supabase && SUPABASE_URL.startsWith("https://")
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
 
-      const MODULE_FIELDS = {
-        "Mesures de terre par poste": [
-          { key: "terre_neutre", label: "terre de neutre (Ω)" },
-          { key: "terre_masse", label: "terre de masse (Ω)" },
-          { key: "terre_eclateur", label: "terre éclateur (Ω)" }
-        ],
-        "Visite des postes": [
-          { key: "fuite_huile", label: "fuite d'huile", type: "select", options: ["Non", "Oui"] },
-          { key: "liaison_degres", label: "liaison degrés (°C)" },
-          { key: "disjoncteur_degres", label: "disjoncteur degrés (°C)" }
-        ],
-        "Entretien des postes": [
-          { key: "reglage_eclateur", label: "réglage éclateur", type: "select", options: ["OK", "Ajusté", "À remplacer"] },
-          { key: "serrage_disjoncteur", label: "serrage disjoncteur", type: "select", options: ["OK", "Resserré"] },
-          { key: "nettoyage_poste", label: "nettoyage poste", type: "select", options: ["Fait", "Partiel"] }
-        ],
-        "Sondage tension poste": [
-          { key: "depart", label: "départ" },
-          { key: "v1", label: "v1 (V)" }, { key: "v2", label: "v2 (V)" }, { key: "v3", label: "v3 (V)" },
-          { key: "U12", label: "U12 (V)" }, { key: "U13", label: "U13 (V)" }, { key: "u23", label: "u23 (V)" },
-          { key: "i1", label: "i1 (A)" }, { key: "i2", label: "i2 (A)" }, { key: "i3", label: "i3 (A)" },
-          { key: "i_neutre", label: "I neutre (A)" }
-        ],
-        "Inspection par thermo vision": [
-          { key: "cible", label: "cible", type: "select", options: ["postes", "ligne"] },
-          { key: "temperature", label: "température (°C)" },
-          { key: "notes", label: "observations" }
-        ],
-        "Sondage de tension par abonnés": [
-          { key: "tension_mesuree", label: "tension mesurée (V)" },
-          { key: "regime", label: "régime", type: "select", options: ["230V", "400V"] },
-          { key: "abonne_ref", label: "réf. abonné" }
-        ],
-        "Elagage": [
-          { key: "type_elagage", label: "type d'élagage", type: "select", options: ["poste", "TR"] },
-          { key: "depart", label: "départ" },
-          { key: "distance_km", label: "distance (km)" }
-        ],
-        "Entretien des réseaux BT": [
-          { key: "intervention", label: "type d'intervention" },
-          { key: "notes", label: "observations" }
-        ],
-        "Visite aux pieds": [
-          { key: "etat_pied", label: "état du support", type: "select", options: ["Bon", "Dégradé", "À renforcer"] },
-          { key: "notes", label: "observations" }
-        ],
-        "Visite en têtes": [
-          { key: "etat_tete", label: "état tête / armement", type: "select", options: ["Bon", "Défaut", "À corriger"] },
-          { key: "notes", label: "observations" }
-        ]
-      };
-
-      const i18n = {
-        ar: {
-          dir: "rtl",
-          title: "صيانة الشبكة الكهربائية (2026–2027)",
-          authTitle: "تسجيل الدخول",
-          email: "البريد الإلكتروني",
-          password: "كلمة المرور",
-          login: "دخول",
-          logout: "خروج",
-          syncNow: "مزامنة الآن",
-          formTitle: "إضافة سجل صيانة / زيارة",
-          addRecord: "حفظ محلياً ومزامنة",
-          recordsTitle: "السجلات وحالة الاعتماد",
-          approve: "اعتماد",
-          reject: "رفض",
-          delete: "حذف",
-          synced: "متزامن سحابياً (Online)",
-          syncing: "جاري المزامنة...",
-          pending: "محفوظ محلياً - بانتظار المزامنة",
-          offline: "وضع بدون إنترنت (Offline)",
-          idle: "جاهز"
-        },
-        fr: {
-          dir: "ltr",
-          title: "Maintenance Réseau Électrique (2026–2027)",
-          authTitle: "Connexion",
-          email: "Email",
-          password: "Mot de passe",
-          login: "Connexion",
-          logout: "Déconnexion",
-          syncNow: "Synchroniser",
-          formTitle: "Ajouter un enregistrement",
-          addRecord: "Enregistrer & Synchroniser",
-          recordsTitle: "Enregistrements & Validation",
-          approve: "Approuver",
-          reject: "Rejeter",
-          delete: "Supprimer",
-          synced: "Synchronisé (Online)",
-          syncing: "Synchronisation...",
-          pending: "Local - En attente de sync",
-          offline: "Hors ligne (Offline)",
-          idle: "Prêt"
-        }
-      };
-
-      let currentLang = "ar";
-      let currentUser = null;
-      let supabaseClient = null;
-      let appState = loadLocalState() || { records: [], lastModifiedAt: null };
-
-      function loadLocalState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY_DATA);
-          return raw ? JSON.parse(raw) : null;
-        } catch {
-          return null;
-        }
+    const i18n = {
+      ar: {
+        dir: "rtl",
+        title: "صيانة الشبكة الكهربائية (2026–2027)",
+        authTitle: "تسجيل الدخول",
+        email: "البريد الإلكتروني",
+        password: "كلمة المرور",
+        login: "دخول",
+        logout: "خروج",
+        syncNow: "مزامنة الآن",
+        formTitle: "إضافة سجل صيانة / زيارة",
+        addRecord: "حفظ محلياً ومزامنة",
+        recordsTitle: "السجلات وحالة الاعتماد",
+        approve: "اعتماد",
+        reject: "رفض",
+        delete: "حذف",
+        synced: "متزامن سحابياً (Online)",
+        syncing: "جاري المزامنة...",
+        pending: "محفوظ محلياً - بانتظار المزامنة",
+        offline: "وضع بدون إنترنت (Offline)",
+        idle: "جاهز"
+      },
+      fr: {
+        dir: "ltr",
+        title: "Maintenance Réseau Électrique (2026–2027)",
+        authTitle: "Connexion",
+        email: "Email",
+        password: "Mot de passe",
+        login: "Connexion",
+        logout: "Déconnexion",
+        syncNow: "Synchroniser",
+        formTitle: "Ajouter un enregistrement",
+        addRecord: "Enregistrer & Synchroniser",
+        recordsTitle: "Enregistrements & Validation",
+        approve: "Approuver",
+        reject: "Rejeter",
+        delete: "Supprimer",
+        synced: "Synchronisé (Online)",
+        syncing: "Synchronisation...",
+        pending: "Local - En attente de sync",
+        offline: "Hors ligne (Offline)",
+        idle: "Prêt"
       }
+    };
 
-      function getSupabaseClient() {
-        if (supabaseClient) return supabaseClient;
-        if (window.supabase && typeof window.supabase.createClient === "function") {
-          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        }
-        return supabaseClient;
+    let currentLang = "ar";
+    let currentUser = null;
+    let appState = loadLocalState() || { records: [], lastModifiedAt: null };
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_DATA);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
       }
+    }
 
-      function getReferenceLabel(moduleName, selectorValue) {
-        if (moduleName === "Inspection par thermo vision") {
-          return selectorValue === "ligne" ? "N° TR" : "N° P";
-        }
-        if (moduleName === "Elagage") {
-          return selectorValue === "poste" ? "N° P" : "N° TR";
-        }
-        return POSTE_MODULES.has(moduleName) ? "N° P" : "N° TR";
+    function getReferenceLabel(moduleName, selectorValue) {
+      if (moduleName === "Thermovision") {
+        return selectorValue === "ligne" ? "N° TR" : "N° P";
       }
-
-      function evaluateVoltageMargin() {
-        const mod = document.getElementById("rec-module").value;
-        const box = document.getElementById("voltage-check");
-        if (mod !== "Sondage de tension par abonnés") {
-          box.textContent = "";
-          return null;
-        }
-        const v = parseFloat(document.getElementById("field-tension_mesuree")?.value);
-        const regime = document.getElementById("field-regime")?.value || "230V";
-        if (Number.isNaN(v)) {
-          box.textContent = "";
-          return null;
-        }
-        const nominal = regime === "400V" ? 400 : 230;
-        const min = nominal * 0.9;
-        const max = nominal * 1.1;
-        const ok = v >= min && v <= max;
-        box.textContent = ok
-          ? `ضمن المجال المسموح (±10% من ${nominal}V: ${min.toFixed(1)}–${max.toFixed(1)}V)`
-          : `خارج المجال المسموح (±10% من ${nominal}V: ${min.toFixed(1)}–${max.toFixed(1)}V)`;
-        box.style.color = ok ? "var(--ok)" : "var(--bad)";
-        return ok ? "OK" : "OUT_OF_RANGE";
+      if (moduleName === "Elagage") {
+        return selectorValue === "poste" ? "N° P" : "N° TR";
       }
+      return POSTE_MODULES.has(moduleName) ? "N° P" : "N° TR";
+    }
 
-      function renderDynamicFields() {
-        const mod = document.getElementById("rec-module").value;
-        const container = document.getElementById("dynamic-fields");
-        const fields = MODULE_FIELDS[mod] || [];
+    function evaluateVoltageMargin() {
+      const mod = document.getElementById("rec-module").value;
+      const box = document.getElementById("voltage-check");
+      if (mod !== "Sondage BT") {
+        box.textContent = "";
+        return null;
+      }
+      const v = parseFloat(document.getElementById("field-tension_mesuree")?.value);
+      const regime = document.getElementById("field-regime")?.value || "230V";
+      if (Number.isNaN(v)) {
+        box.textContent = "";
+        return null;
+      }
+      const nominal = regime === "400V" ? 400 : 230;
+      const min = nominal * 0.9;
+      const max = nominal * 1.1;
+      const ok = v >= min && v <= max;
+      box.textContent = ok
+        ? `ضمن المجال المسموح (±10% من ${nominal}V: ${min.toFixed(1)}–${max.toFixed(1)}V)`
+        : `خارج المجال المسموح (±10% من ${nominal}V: ${min.toFixed(1)}–${max.toFixed(1)}V)`;
+      box.style.color = ok ? "var(--ok)" : "var(--bad)";
+      return ok ? "OK" : "OUT_OF_RANGE";
+    }
 
-        container.innerHTML = fields.map((f) => {
-          if (f.type === "select") {
-            return `
-              <div>
-                <label for="field-${f.key}">${f.label}</label>
-                <select id="field-${f.key}">
-                  ${f.options.map((opt) => `<option value="${opt}">${opt}</option>`).join("")}
-                </select>
-              </div>
-            `;
-          }
+    function renderDynamicFields() {
+      const mod = document.getElementById("rec-module").value;
+      const container = document.getElementById("dynamic-fields");
+      const fields = MODULE_FIELDS[mod] || [];
+
+      container.innerHTML = fields.map((f) => {
+        if (f.type === "select") {
           return `
             <div>
               <label for="field-${f.key}">${f.label}</label>
-              <input id="field-${f.key}" type="text" />
+              <select id="field-${f.key}">
+                ${f.options.map((opt) => `<option value="${opt}">${opt}</option>`).join("")}
+              </select>
             </div>
           `;
-        }).join("");
-
-        const selectorEl =
-          document.getElementById("field-cible") ||
-          document.getElementById("field-type_elagage");
-
-        if (selectorEl) {
-          selectorEl.addEventListener("change", () => {
-            document.getElementById("ref-label").textContent = getReferenceLabel(mod, selectorEl.value);
-          });
         }
+        return `
+          <div>
+            <label for="field-${f.key}">${f.label}</label>
+            <input id="field-${f.key}" type="text" />
+          </div>
+        `;
+      }).join("");
 
-        document.getElementById("ref-label").textContent =
-          getReferenceLabel(mod, selectorEl ? selectorEl.value : "poste");
+      const selectorEl =
+        document.getElementById("field-cible") ||
+        document.getElementById("field-type_elagage");
 
-        document.getElementById("field-tension_mesuree")?.addEventListener("input", evaluateVoltageMargin);
-        document.getElementById("field-regime")?.addEventListener("change", evaluateVoltageMargin);
-        evaluateVoltageMargin();
+      if (selectorEl) {
+        selectorEl.addEventListener("change", () => {
+          document.getElementById("ref-label").textContent = getReferenceLabel(mod, selectorEl.value);
+        });
       }
 
-      function updateSyncBadge(status) {
-        const badge = document.getElementById("sync-status-badge");
-        if (!badge) return;
-        const dict = i18n[currentLang];
-        badge.textContent = dict[status] || dict.idle;
-        badge.dataset.status = status;
+      document.getElementById("ref-label").textContent =
+        getReferenceLabel(mod, selectorEl ? selectorEl.value : "poste");
+
+      document.getElementById("field-tension_mesuree")?.addEventListener("input", evaluateVoltageMargin);
+      document.getElementById("field-regime")?.addEventListener("change", evaluateVoltageMargin);
+      evaluateVoltageMargin();
+    }
+
+    function updateSyncBadge(status) {
+      const badge = document.getElementById("sync-status-badge");
+      if (!badge) return;
+      const dict = i18n[currentLang];
+      badge.textContent = dict[status] || dict.idle;
+      badge.dataset.status = status;
+    }
+
+    function applyLanguage(lang) {
+      currentLang = lang === "fr" ? "fr" : "ar";
+      const d = i18n[currentLang];
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = d.dir;
+      document.getElementById("app-title").textContent = d.title;
+      document.getElementById("auth-title").textContent = d.authTitle;
+      document.getElementById("lbl-email").textContent = d.email;
+      document.getElementById("lbl-password").textContent = d.password;
+      document.getElementById("btn-login").textContent = d.login;
+      document.getElementById("btn-logout").textContent = d.logout;
+      document.getElementById("btn-sync-now").textContent = d.syncNow;
+      document.getElementById("form-title").textContent = d.formTitle;
+      document.getElementById("btn-add-record").textContent = d.addRecord;
+      document.getElementById("records-title").textContent = d.recordsTitle;
+      updateSyncBadge(document.getElementById("sync-status-badge").dataset.status || "idle");
+      renderRecords();
+    }
+
+    function saveStateLocalAndSync(nextState) {
+      appState = {
+        ...nextState,
+        lastModifiedAt: new Date().toISOString(),
+        lastModifiedBy: currentUser?.email || "local_user",
+        lastModifiedRole: currentUser?.role || "technicien"
+      };
+      localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(appState));
+      localStorage.setItem(
+        STORAGE_KEY_QUEUE,
+        JSON.stringify({ queuedAt: appState.lastModifiedAt })
+      );
+      renderRecords();
+
+      if (navigator.onLine && currentUser) {
+        pushStateToSupabase(appState);
+      } else {
+        updateSyncBadge(navigator.onLine ? "pending" : "offline");
       }
+    }
 
-      function applyLanguage(lang) {
-        currentLang = lang === "fr" ? "fr" : "ar";
-        const d = i18n[currentLang];
-        document.documentElement.lang = currentLang;
-        document.documentElement.dir = d.dir;
-        document.getElementById("app-title").textContent = d.title;
-        document.getElementById("auth-title").textContent = d.authTitle;
-        document.getElementById("lbl-email").textContent = d.email;
-        document.getElementById("lbl-password").textContent = d.password;
-        document.getElementById("btn-login").textContent = d.login;
-        document.getElementById("btn-logout").textContent = d.logout;
-        document.getElementById("btn-sync-now").textContent = d.syncNow;
-        document.getElementById("form-title").textContent = d.formTitle;
-        document.getElementById("btn-add-record").textContent = d.addRecord;
-        document.getElementById("records-title").textContent = d.recordsTitle;
-        updateSyncBadge(document.getElementById("sync-status-badge").dataset.status || "idle");
-        renderRecords();
+    async function pushStateToSupabase(stateObj = appState) {
+      if (!supabaseClient || !currentUser) return { ok: false };
+      try {
+        updateSyncBadge("syncing");
+        const { error } = await supabaseClient
+          .from("grid_maintenance_sync")
+          .upsert(
+            {
+              id: SYNC_ROW_ID,
+              payload: stateObj,
+              updated_by: currentUser.email,
+              updated_role: currentUser.role,
+              updated_at: new Date().toISOString()
+            },
+            { onConflict: "id" }
+          );
+        if (error) throw error;
+        localStorage.removeItem(STORAGE_KEY_QUEUE);
+        updateSyncBadge("synced");
+        return { ok: true };
+      } catch (err) {
+        console.error("Sync push failed:", err);
+        updateSyncBadge("pending");
+        return { ok: false, error: err };
       }
+    }
 
-      function saveStateLocalAndSync(nextState) {
-        appState = {
-          ...nextState,
-          lastModifiedAt: new Date().toISOString(),
-          lastModifiedBy: currentUser?.email || "local_user",
-          lastModifiedRole: currentUser?.role || "technicien"
-        };
-        localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(appState));
-        localStorage.setItem(STORAGE_KEY_QUEUE, JSON.stringify({ queuedAt: appState.lastModifiedAt }));
-        renderRecords();
-
-        if (navigator.onLine && currentUser) {
-          pushStateToSupabase(appState);
-        } else {
-          updateSyncBadge(navigator.onLine ? "pending" : "offline");
+    async function pullStateFromSupabase() {
+      if (!supabaseClient || !navigator.onLine || !currentUser) {
+        updateSyncBadge(navigator.onLine ? "idle" : "offline");
+        return;
+      }
+      try {
+        updateSyncBadge("syncing");
+        if (localStorage.getItem(STORAGE_KEY_QUEUE)) {
+          await pushStateToSupabase(appState);
         }
-      }
+        const { data, error } = await supabaseClient
+          .from("grid_maintenance_sync")
+          .select("payload, updated_at")
+          .eq("id", SYNC_ROW_ID)
+          .maybeSingle();
+        if (error) throw error;
 
-      async function pushStateToSupabase(stateObj = appState) {
-        const client = getSupabaseClient();
-        if (!client || !currentUser) return { ok: false };
-        try {
-          updateSyncBadge("syncing");
-          const { error } = await client
-            .from("grid_maintenance_sync")
-            .upsert(
-              {
-                id: SYNC_ROW_ID,
-                payload: stateObj,
-                updated_by: currentUser.email,
-                updated_role: currentUser.role,
-                updated_at: new Date().toISOString()
-              },
-              { onConflict: "id" }
-            );
-          if (error) throw error;
-          localStorage.removeItem(STORAGE_KEY_QUEUE);
-          updateSyncBadge("synced");
-          return { ok: true };
-        } catch (err) {
-          updateSyncBadge("pending");
-          return { ok: false, error: err };
-        }
-      }
-
-      async function pullStateFromSupabase() {
-        const client = getSupabaseClient();
-        if (!client || !navigator.onLine || !currentUser) {
-          updateSyncBadge(navigator.onLine ? "idle" : "offline");
-          return;
-        }
-        try {
-          updateSyncBadge("syncing");
-          if (localStorage.getItem(STORAGE_KEY_QUEUE)) {
-            await pushStateToSupabase(appState);
+        if (data?.payload) {
+          const remoteTime = new Date(data.payload.lastModifiedAt || data.updated_at || 0).getTime();
+          const localTime = new Date(appState.lastModifiedAt || 0).getTime();
+          if (remoteTime >= localTime) {
+            appState = data.payload;
+            localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(appState));
+            renderRecords();
           }
-          const { data, error } = await client
-            .from("grid_maintenance_sync")
-            .select("payload, updated_at")
-            .eq("id", SYNC_ROW_ID)
-            .maybeSingle();
-          if (error) throw error;
+        }
+        updateSyncBadge("synced");
+      } catch (err) {
+        console.error("Sync pull failed:", err);
+        updateSyncBadge("pending");
+      }
+    }
 
-          if (data?.payload) {
-            const remoteTime = new Date(data.payload.lastModifiedAt || data.updated_at || 0).getTime();
-            const localTime = new Date(appState.lastModifiedAt || 0).getTime();
-            if (remoteTime >= localTime) {
-              appState = data.payload;
-              localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(appState));
-              renderRecords();
-            }
-          }
-          updateSyncBadge("synced");
-        } catc
+    function renderRecords() {
+      const container = document.getElementById("records-list");
+      if (!container) return;
+      const d = i18n[currentLang];
+      const records = appState.records || [];
+      const isChief = currentUser?.role === "chef_district";
+
+      if (!records.length) {
+        container.innerHTML = `<p class="muted">${currentLang === "ar" ? "لا توجد سجلات بعد." : "Aucun enregistrement."}</p>`;
+        return;
+      }
+
+      container.innerHTML = records.map((r) => {
+        const chips = Object.entries(r.data || {})
+          .filter(([, v]) => v !== "" && v !== null && v !== undefined)
+          .map(([k, v]) => `<span class="chip">${k}: ${v}</span>`)
+          .join("");
+        const refText = r.refLabel ? `${r.refLabel}: ${r.refValue || "-"}` : (r.tr || "-");
+        const fallbackNotes = r.notes ? `<div class="muted">${r.notes}</div>` : "";
+        return `
+          <div class="record">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+              <strong>${r.module} — ${refText}</strong>
+              <span class="status ${r.approvalStatus}">${r.approvalStatus}</span>
+            </div>
+            ${chips ? `<div class="details">${chips}</div>` : fallbackNotes}
+            <div class="muted" style="margin-top:6px;">${r.createdBy} (${r.createdByRole}) • ${r.createdAt}</div>
+            ${isChief ? `
+              <div class="row-actions">
+                <button class="ok" type="button" onclick=
