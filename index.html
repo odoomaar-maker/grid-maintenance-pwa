@@ -507,4 +507,101 @@
 
     document.getElementById("rec-module").addEventListener("change", renderDynamicFields);
 
-    document.getElementById("btn-login").addEventListener("click", async functi
+        document.getElementById("btn-login").addEventListener("click", async function () {
+      var email = document.getElementById("login-email").value.trim();
+      var password = document.getElementById("login-password").value;
+      var msg = document.getElementById("auth-msg");
+      if (!supabaseClient) {
+        msg.textContent = "Erreur: client Supabase non initialise.";
+        return;
+      }
+      msg.textContent = "...";
+      try {
+        var res = await supabaseClient.auth.signInWithPassword({ email: email, password: password });
+        if (res.error) throw res.error;
+        await loadSessionUser(res.data.user);
+        msg.textContent = "";
+      } catch (err) {
+        msg.textContent = err.message || "Echec de connexion";
+      }
+    });
+
+    document.getElementById("btn-logout").addEventListener("click", async function () {
+      if (supabaseClient) await supabaseClient.auth.signOut();
+      currentUser = null;
+      location.reload();
+    });
+
+    document.getElementById("btn-add-record").addEventListener("click", function () {
+      if (!currentUser) return;
+      var moduleVal = document.getElementById("rec-module").value;
+      var refValue = document.getElementById("rec-tr").value.trim();
+      var fields = MODULE_FIELDS[moduleVal] || [];
+      var data = {};
+      for (var i = 0; i < fields.length; i++) {
+        var f = fields[i];
+        var el = document.getElementById("field-" + f.key);
+        if (el) data[f.key] = el.value.trim();
+      }
+      var marginStatus = evaluateVoltageMargin();
+      if (marginStatus) data.margin_check = marginStatus;
+
+      var selectorVal = data.type_elagage || data.cible;
+      var refLabel = getReferenceLabel(moduleVal, selectorVal);
+      var isChief = currentUser.role === "chef_district";
+
+      var newRecord = {
+        id: String(Date.now()) + "-" + Math.random().toString(36).slice(2, 7),
+        module: moduleVal,
+        refLabel: refLabel,
+        refValue: refValue,
+        tr: refValue,
+        data: data,
+        createdAt: new Date().toISOString(),
+        createdBy: currentUser.email,
+        createdByRole: currentUser.role,
+        approvalStatus: isChief ? "approved" : "pending",
+        approvedBy: isChief ? currentUser.email : null,
+        approvedAt: isChief ? new Date().toISOString() : null
+      };
+
+      var records = [newRecord].concat(appState.records || []);
+      document.getElementById("rec-tr").value = "";
+      renderDynamicFields();
+      saveStateLocalAndSync({ records: records });
+    });
+
+    document.getElementById("btn-sync-now").addEventListener("click", function () {
+      pullStateFromSupabase();
+    });
+
+    window.addEventListener("online", function () {
+      if (currentUser) pullStateFromSupabase();
+    });
+    window.addEventListener("offline", function () {
+      updateSyncBadge("offline");
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js").catch(function () {});
+      });
+    }
+
+    (async function () {
+      renderDynamicFields();
+      renderRecords();
+      if (!supabaseClient) return;
+      var res = await supabaseClient.auth.getSession();
+      if (res.data && res.data.session && res.data.session.user) {
+        try {
+          await loadSessionUser(res.data.session.user);
+        } catch (err) {
+          document.getElementById("auth-msg").textContent = err.message;
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
+
